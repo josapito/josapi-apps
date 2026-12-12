@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6ef"><title>Despiece de tableros</title>
+<style>
+:root{color-scheme:light;--ink:#172821;--muted:#52645a;--line:#dce4dc;--green:#204d3c;--paper:#fbfcf8}
+*{box-sizing:border-box}body{margin:0;background:#edf1eb;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1400px;margin:auto;padding:clamp(16px,4vw,48px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,46px);line-height:1.12;letter-spacing:-.05em}h2{font-size:20px;letter-spacing:-.025em}h3{font-size:16px}
+.layout{display:grid;grid-template-columns:minmax(400px, .9fr) minmax(0,1.1fr);gap:20px;align-items:start}
+.panel{padding:clamp(14px,2vw,24px);background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 24px #17282108}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 24px}
+label,th{font-size:13px;font-weight:650}input,button{font:inherit}input[type=number],input[type=text]{width:100%;padding:7px 8px;border:1px solid #aebdb2;border-radius:7px;background:white;color:inherit}
+.fields input{display:block;margin-top:3px}
+button{color:inherit;cursor:pointer;background:white;border:1px solid #aebdb2;border-radius:8px;padding:8px 12px;font-weight:650}button:hover{background:#e5eee6}button:focus-visible,input:focus-visible{outline:2px solid #267654;outline-offset:2px}
+.primary{background:var(--green);color:white;border-color:var(--green)}.primary:hover{background:#163b2d}.actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px}
+table{width:100%;border-collapse:collapse;min-width:350px;margin-top:8px}th,td{text-align:left;padding:4px}td:first-child{width:28%}td:nth-child(4){width:15%}td:nth-child(5),th:nth-child(5){text-align:center}td:last-child button{padding:3px 8px}.table-wrap{overflow:auto}
+small,.muted{color:var(--muted)}.error{color:#992e24;font-weight:650;margin-top:12px}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.metric{overflow-wrap:anywhere;background:#e7efe6;border-radius:9px;padding:8px}.metric strong{display:block;font-size:clamp(18px,3vw,26px)}
+.board{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}.map{position:relative;background:repeating-linear-gradient(135deg,#e1e6df 0 5px,#f3f5ef 5px 10px);outline:1px solid #9faea2;margin:10px 0}
+.piece{position:absolute;border:1px solid #244c3a;display:grid;place-items:center;overflow:hidden;text-align:center;font-size:clamp(9px,1vw,13px);font-weight:700;line-height:1.15;overflow-wrap:anywhere;print-color-adjust:exact}
+ol{margin:8px 0;padding-left:22px}li+li{margin-top:5px}.board p{font-size:13px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media print{body{background:white}main{padding:0}form,header button,.no-print{display:none!important}.layout{display:block}.panel{border:0;box-shadow:none;padding:0}.board{break-inside:avoid}.map{max-width:160mm}}
+select{display:block;width:100%;padding:9px 6px;border:1px solid #b9cbc4;border-radius:7px;background:white;color:inherit;font:inherit}#grainHint{display:block;margin:8px 0} 
+.fields select{margin-top:3px}input[type=number],input[type=text],select{font-size:16px;min-height:44px}
+button{min-height:44px}#answer{margin:12px 0 6px;padding:12px;border-radius:10px;font-size:19px;font-weight:750;background:#d9efdf;color:#174830}
+#answer.more{background:#fff0d3;color:#784209}#answer:empty{display:none}
+#add{flex:1}.primary{flex:1.5}#print:disabled{display:none}#status{font-size:14px}
+@media screen and (max-width:650px){
+main{padding:10px}header{margin:5px 2px 12px}h1{font-size:25px}h2{font-size:18px}.panel{padding:12px}.layout{gap:12px}
+.fields{gap:8px;margin:8px 0 18px}.fields label{font-size:12px}.fields select{padding:5px;font-size:16px}
+table,tbody{display:block;min-width:0}thead{display:none}tbody tr{display:grid;grid-template-columns:1fr 1fr .72fr 44px;gap:6px;border-top:1px solid var(--line);padding:10px 0}
+tbody tr td:nth-child(n){width:auto;padding:0;min-width:0}td:first-child{grid-column:1/4}td:last-child{grid-column:4;grid-row:1}td:last-child button{width:100%}
+td:nth-child(2){grid-column:1;grid-row:2}td:nth-child(3){grid-column:2;grid-row:2}td:nth-child(4){grid-column:3/5;grid-row:2}
+td[data-label]:before{content:attr(data-label);display:block;font-size:12px;font-weight:650}
+.actions{margin-top:4px;display:grid;grid-template-columns:1fr 1fr}.actions button{padding:8px 4px;font-size:14px}.primary{grid-column:1/-1;font-size:17px!important;min-height:50px}.metric{padding:6px}.metric small{font-size:11px}
+}
+
+body{background:#f5f6ef;color:#143b30;font-family:system-ui,sans-serif}
+main{max-width:620px;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+header{margin:0 0 16px;flex-wrap:nowrap;gap:8px}h1{font-size:clamp(21px,6vw,28px);letter-spacing:-.04em}
+header svg{width:38px;height:38px;flex:none}#clear{margin-left:auto;background:#fff;border:1px solid #82ad99;color:#14543e;box-shadow:0 3px 7px #143b3026;border-radius:11px;font-size:13px;padding:4px 9px;white-space:nowrap}
+.layout{display:block}.panel{padding:0;background:none;border:0;box-shadow:none}
+.card,#rows tr,.board{padding:14px;background:white;border-radius:17px;border:1px solid #d5e0d8;box-shadow:0 2px 6px #163c3006}
+h2{display:flex;align-items:center;justify-content:space-between;font-size:19px}h2 span{font-size:12px;letter-spacing:0;color:#49695d;font-weight:600}
+.fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+.fields label,td[data-label]:before,legend{font-size:13px;font-weight:650;color:#38594d}
+input[type=number],input[type=text]{min-width:0;min-height:48px;font-size:18px;border:1px solid #b5c9bf;border-radius:10px;padding:9px;background:#fcfdfb;font-weight:600}
+input[type=text]{font-size:16px;font-weight:450}input:focus{outline:2px solid #00835e;outline-offset:0}
+fieldset{border:0;min-width:0;margin:10px 0 0;padding:0}legend{padding:0;margin-bottom:4px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:12px;background:#edf2ed}
+.choices label{position:relative}.choices input{position:absolute;opacity:0;width:1px;height:1px}
+.choices span{display:grid;place-items:center;min-height:44px;font-size:14px;border-radius:9px}
+.choices input:checked+span,.primary{background:#006044;color:white}.choices input:focus-visible+span{outline:3px solid #db9e49}
+#grainHint{margin:8px 0 0;font-size:13px;line-height:1.35}
+#pieces{margin:18px 2px 9px}.table-wrap{overflow:visible}table,tbody{display:block;min-width:0;margin:0}thead{display:none}
+#rows{display:grid;gap:10px}#rows tr{display:grid;grid-template-columns:1fr 1fr .8fr;gap:9px;position:relative;border-left:4px solid #16835d;padding:12px}
+#rows tr td{width:auto;padding:0;min-width:0;grid-row:auto;grid-column:auto}
+#rows tr td:first-child{grid-column:1/-1;padding-right:52px}
+#rows tr td:last-child{position:absolute;top:12px;right:12px}
+#rows button{width:44px;height:48px;color:#934234;background:#fff6f2;border:none;font-size:24px}
+td[data-label]:before{display:block;content:attr(data-label);margin-bottom:3px}
+button{touch-action:manipulation;border-radius:12px}#add,#back,#print{width:100%;min-height:48px;margin-top:12px;color:#006044;border-color:#94b4a4}
+.actions{position:sticky;bottom:0;z-index:3;display:block;margin:6px -4px 0;padding:10px 4px calc(10px + env(safe-area-inset-bottom));background:#f5f6eff5}
+.actions .primary{width:100%;min-height:54px;font-size:17px;box-shadow:0 4px 10px #00462e24}
+input{scroll-margin-bottom:110px}#result-title{scroll-margin-top:12px}#answer{font-size:20px}
+.summary{grid-template-columns:1fr 1fr}.metric:last-child{grid-column:1/-1;display:flex;align-items:center;gap:10px}.metric small{font-size:13px}
+.board{margin-top:12px}.map{margin:12px 0}.piece{font-size:11px}.key{display:flex;gap:8px;align-items:center;font-size:13px;padding:5px 0;overflow-wrap:anywhere}.key i{width:12px;height:12px;border-radius:3px;flex:none}
+[hidden]{display:none!important}
+@media print{header,#back,#print,form{display:none!important}main{max-width:none;padding:0}.board{box-shadow:none}}
+</style>
+</head>
+<body>
+<main>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#006044"/><path fill="#fff" d="M8 9h14v12H8zM25 9h7v22h-7zM8 24h14v7H8z"/></svg><h1>Despiece de tableros</h1><button type="button" id="clear">Poner a cero</button></header>
+<div class="layout">
+<form class="panel" id="form">
+<div class="card"><h2>Tablero<span>Medidas en mm</span></h2>
+<div class="fields">
+<label>Largo<input type="number" name="length" value="0" inputmode="decimal" min="0.01" max="10000" step="0.01" required></label>
+<label>Ancho<input type="number" name="width" value="0" inputmode="decimal" min="0.01" max="10000" step="0.01" required></label>
+<label>Corte<input type="number" name="kerf" value="0" inputmode="decimal" min="0" max="100" step="0.01" required></label>
+</div>
+<fieldset><legend>Veteado</legend><div class="choices"><label><input type="radio" name="grain" value="no" checked><span>Sin veta</span></label><label><input type="radio" name="grain" value="yes"><span>Con veta ↔</span></label></div></fieldset>
+<small id="grainHint"></small>
+<fieldset><legend>Sentido de las tiras</legend><div class="choices"><label><input type="radio" name="axis" value="long" checked><span>↔ A lo largo</span></label><label><input type="radio" name="axis" value="wide"><span>↕ A lo ancho</span></label></div></fieldset>
+</div><h2 id="pieces">Piezas<span>Medidas en mm</span></h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Referencia</th><th>Largo</th><th>Ancho</th><th>Ud.</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<button type="button" id="add">+ Añadir pieza</button><div class="actions"><button class="primary">¿Me vale el tablero?</button></div>
+</form>
+<section hidden id="results" class="panel" aria-labelledby="result-title">
+<h2 id="result-title">Resultado</h2><div id="answer" role="status"></div>
+<p id="status" role="status"></p>
+<button id="back" type="button">↑ Volver a las medidas</button><div id="result"></div><button id="print" type="button">Imprimir hoja de corte</button>
+</section>
+</div>
+</main>
+<script>
+const form = document.querySelector('#form');
+const rows = document.querySelector('#rows');
+const status = document.querySelector('#status');
+const result = document.querySelector('#result');
+const printButton = document.querySelector('#print');
+const format = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+const mm = value => format.format(value / 100);
+const palette = ['#b2d2b0', '#e7cc99', '#a8cad3', '#d2c4e7', '#ead2bb'];
+
+function element(tag, label, parent, className) {
+  const node = document.createElement(tag);
+  node.textContent = label;
+  if (className) node.className = className;
+  parent.append(node);
+  return node;
+}
+
+function addRow([name, length, width, count] = ['', 0, 0, 0]) {
+  const row = rows.insertRow();
+  const fields = [
+    ['text', 'Referencia', name], ['number', 'Largo de pieza', length],
+    ['number', 'Ancho de pieza', width], ['number', 'Cantidad', count]
+  ];
+  for (const [type, label, value] of fields) {
+    const input = element('input', '', row.insertCell());
+    input.type = type;
+    if(type==='text') input.placeholder='Referencia (opcional)';
+    else input.parentElement.dataset.label = ({'Largo de pieza':'Largo','Ancho de pieza':'Ancho','Cantidad':'Ud.'})[label];
+    if(type==='number') input.inputMode = label==='Cantidad'?'numeric':'decimal';
+    input.setAttribute('aria-label', label);
+    input.required = type === 'number';
+    input.value = value;
+    if (type === 'number') {
+      const quantity = label === 'Cantidad';
+      input.min = input.step = quantity ? '1' : '0.01';
+      input.max = quantity ? '500' : '10000';
+    }
+    if (type === 'text') input.maxLength = 60;
+  }
+  const remove = element('button', '×', row.insertCell());
+  remove.type = 'button';
+  remove.setAttribute('aria-label', 'Eliminar esta fila');
+  remove.addEventListener('click', () => {
+    row.remove();
+    invalidate();
+  });
+}
+
+function syncGrain() {
+  const locked = form.elements.grain.value === 'yes';
+  document.querySelector('#grainHint').textContent = locked ? 'Veta ↔ · El largo de cada pieza sigue la veta. No se permite girar las piezas.' : 'Sin veta · Giro automático para aprovechar el tablero.';
+}
+function invalidate() {
+  document.querySelector('#results').hidden=true;
+  syncGrain();
+  document.querySelector('#answer').textContent='';
+  result.replaceChildren();
+  status.className = 'muted';
+  status.textContent = 'Introduce las medidas y las unidades para comprobar si caben.';
+  printButton.disabled = true;
+}
+
+function clearAll() {
+  form.reset();
+  rows.replaceChildren();
+  addRow();
+  invalidate();
+}
+form.addEventListener('focusin', e => {
+  if(e.target.type==='number' && e.target.value==='0') e.target.select();
+});
+
+// Dimensions use integer hundredths of a millimetre.
+function afterCut(remaining, size, kerf) {
+  return remaining === size ? 0 : remaining - size - kerf;
+}
+
+function pack(parts, settings, across, preferLong, order = 0) {
+  const run = across ? settings.width : settings.length;
+  const span = across ? settings.length : settings.width;
+  const { kerf } = settings;
+  const pieces = [];
+  for (const part of parts) {
+    const straight = { length: part.length, width: part.width, rotated: false };
+    const turned = { length: part.width, width: part.length, rotated: true };
+    const allowed = !settings.grain && part.length !== part.width ? [straight, turned] : [straight];
+    const options = allowed.map(option => ({
+      ...option, run: across ? option.width : option.length,
+      span: across ? option.length : option.width
+    })).filter(option => afterCut(run, option.run, kerf) >= 0 &&
+      afterCut(span, option.span, kerf) >= 0);
+    if (!options.length) return { impossible: part.name };
+    options.sort((a, b) => preferLong ? b.run - a.run : b.span - a.span);
+    for (let copy = 0; copy < part.count; copy++) pieces.push({ part, options });
+  }
+
+  pieces.sort((a, b) => b.options[0].span - a.options[0].span ||
+    b.options[0].run - a.options[0].run);
+  if (order) {
+    const score = p => order === 1 ? p.part.length*p.part.width :
+      order === 2 ? p.options[0].run : p.part.count*p.part.width*p.part.length;
+    pieces.sort((a,b)=>score(b)-score(a));
+  }
+  const boards = [];
+  for (const { part, options } of pieces) {
+    let choice;
+    for (const board of boards) {
+      for (const strip of board.strips) {
+        for (const option of options) {
+          const left = afterCut(strip.free, option.run, kerf);
+          if (strip.span === option.span && left >= 0 && (!choice || left < choice.left)) {
+            choice = { strip, option, left };
+          }
+        }
+      }
+    }
+    if (!choice) {
+      let board = boards.find(candidate =>
+        options.some(option => afterCut(candidate.free, option.span, kerf) >= 0));
+      if (!board) {
+        board = { free: span, strips: [] };
+        boards.push(board);
+      }
+      const option = options.find(item => afterCut(board.free, item.span, kerf) >= 0);
+      const strip = { position: span - board.free, span: option.span, free: run, pieces: [] };
+      board.free = afterCut(board.free, option.span, kerf);
+      board.strips.push(strip);
+      choice = { strip, option, left: afterCut(run, option.run, kerf) };
+    }
+    const { strip, option, left } = choice;
+    strip.pieces.push({ part, option, position: run - strip.free });
+    strip.free = left;
+  }
+  return { boards, across, run, span, pieces };
+}
+
+// Search alternative assignments to parallel strips, with a work limit for mobile devices.
+function optimize(parts, settings) {
+  const first = pack(parts, settings, settings.across, true);
+  if (!first.boards) return first;
+  const {run,span,across}=first, k=settings.kerf;
+  const lower=Math.ceil(parts.reduce((a,p)=>a+p.length*p.width*p.count,0)/(run*span));
+  const spare=p=>p.boards.reduce((a,b)=>a+b.free,0);
+  let best=first;
+  for(let order=0;order<4;order++) for(const long of [false,true]){
+    if(!order && long) continue;
+    const trial=pack(parts,settings,across,long,order);
+    if(trial.boards.length<best.boards.length ||
+      (trial.boards.length===best.boards.length && spare(trial)>spare(best))) best=trial;
+  }
+  const pieces=first.pieces;
+  if(pieces.length>70 || best.boards.length===lower) return best;
+  const boards=[];
+  let budget=40000;
+  function search(i,limit){
+    if(i===pieces.length) return true;
+    if(--budget<0) return false;
+    const {part,options}=pieces[i];
+    for(const option of options){
+      const seen=new Set();
+      for(const b of boards) for(const strip of b.strips){
+        if(strip.span!==option.span || seen.has(strip.free)) continue;
+        const old=strip.free,left=afterCut(old,option.run,k);
+        if(left<0) continue;
+        seen.add(old);
+        strip.free=left;
+        strip.pieces.push({part,option,position:run-old});
+        if(search(i+1,limit)) return true;
+        strip.pieces.pop();strip.free=old;
+        if(budget<0) return false;
+      }
+    }
+    for(const option of options){
+      const seen=new Set();
+      for(let j=0;j<=boards.length && j<limit;j++){
+        const fresh=j===boards.length;
+        const b=fresh?{free:span,strips:[]}:boards[j];
+        const old=b.free,left=afterCut(old,option.span,k);
+        if(left<0 || seen.has(old)) continue;
+        seen.add(old);
+        if(fresh) boards.push(b);
+        b.free=left;
+        b.strips.push({position:span-old,span:option.span,free:afterCut(run,option.run,k),
+          pieces:[{part,option,position:0}]});
+        if(search(i+1,limit)) return true;
+        b.strips.pop();b.free=old;
+        if(fresh) boards.pop();
+        if(budget<0) return false;
+      }
+    }
+    return false;
+  }
+  for(let n=lower;n<best.boards.length && budget>0;n++)
+    if(search(0,n)) return {boards,run,span,across};
+  return best;
+}
+
+function readInputs() {
+  const data = new FormData(form);
+  const measure = value => Math.round(Number(value) * 100);
+  const settings = { grain: data.get('grain') === 'yes', across: data.get('axis') === 'wide' };
+  for (const key of ['length', 'width', 'kerf']) settings[key] = measure(data.get(key));
+  const parts = Array.from(rows.rows, (row, index) => {
+    const [name, length, width, count] = row.querySelectorAll('input');
+    return {
+      name: name.value.trim() || 'Pieza ' + (index + 1),
+      length: measure(length.value), width: measure(width.value), count: Number(count.value),
+      color: palette[index % palette.length]
+    };
+  });
+  return { settings, parts };
+}
+
+function drawBoard(board, index, plan, settings) {
+  const section = element('article', '', result, 'board');
+  element('h3', 'Tablero ' + (index + 1), section);
+  const map = element('div', '', section, 'map');
+  map.style.aspectRatio = settings.length + '/' + settings.width;
+  map.setAttribute('aria-hidden', 'true');
+  for (const strip of board.strips) {
+
+    for (const { part, option, position } of strip.pieces) {
+      const x = plan.across ? strip.position : position;
+      const y = plan.across ? position : strip.position;
+      const label = part.name + ' · ' + mm(option.length) + ' × ' + mm(option.width);
+      const tile = element('div', label, map, 'piece');
+      tile.style.left = 100 * x / settings.length + '%';
+      tile.style.top = 100 * y / settings.width + '%';
+      tile.style.width = 100 * option.length / settings.length + '%';
+      tile.style.height = 100 * option.width / settings.width + '%';
+      tile.style.backgroundColor = part.color;
+      tile.title = label;
+    }
+  }
+  const totals=new Map();
+  for(const strip of board.strips) for(const {part,option} of strip.pieces){
+    const text=part.name+' · '+mm(option.length)+' × '+mm(option.width)+' mm';
+    if(!totals.has(text)) totals.set(text,{color:part.color,n:0});
+    totals.get(text).n++;
+  }
+  for(const [text,info] of totals){
+    const line=element('div','',section,'key');
+    element('i','',line).style.backgroundColor=info.color;
+    element('span',info.n+' × '+text,line);
+  }
+  if (board.free) {
+    const length = plan.across ? board.free : plan.run;
+    const width = plan.across ? plan.run : board.free;
+    element('p', 'Retal del tablero: ' + mm(length) + ' × ' + mm(width) + ' mm.', section, 'muted');
+  }
+}
+
+function calculate() {
+  invalidate();
+  const { settings, parts } = readInputs();
+  const count = parts.reduce((sum, part) => sum + part.count, 0);
+  status.className = 'error';
+  if (!count || count > 500) {
+    status.textContent = count ? 'Introduce un máximo de 500 piezas por cálculo.' : 'Añade al menos una pieza.';
+    return;
+  }
+  const plan = optimize(parts, settings);
+  if (!plan.boards) {
+    status.textContent = 'La pieza «' + plan.impossible + '» no cabe con las medidas, la veta y el ancho de corte indicados.';
+    return;
+  }
+  const area = parts.reduce((sum, part) => sum + part.length * part.width * part.count, 0);
+  const total = plan.boards.length * settings.length * settings.width;
+  const percentage = (100 * area / total).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  status.className = 'muted';
+  status.textContent = 'Tablero · ' + [settings.length, settings.width].map(mm).join(' × ') +
+    ' mm · Corte de ' + mm(settings.kerf) + ' mm' + (settings.grain ? ' · Veta ↔' : ' · Sin veta') + (settings.across ? ' · Tiras ↕' : ' · Tiras ↔');
+  const answer=document.querySelector('#answer');
+  const n=plan.boards.length;
+  answer.className=n===1?'':'more';
+  answer.textContent=n===1?'Sí, te basta un tablero.':'Este plano usa '+n+' tableros ('+(n-1)+' más).';
+  const summary = element('div', '', result, 'summary');
+  for (const [label, value] of [['Tableros', plan.boards.length], ['Piezas', count], ['Aprovechamiento', percentage + ' %']]) {
+    const metric = element('div', '', summary, 'metric');
+    element('strong', value, metric);
+    element('small', label, metric);
+  }
+  plan.boards.forEach((board, index) => drawBoard(board, index, plan, settings));
+  printButton.disabled = false;
+}
+
+form.addEventListener('input', invalidate);
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  document.activeElement?.blur();
+  calculate();
+  document.querySelector('#results').hidden=false;
+  document.querySelector('#result-title').scrollIntoView({block:"start"});
+});
+document.querySelector('#add').addEventListener('click', () => {
+  addRow();
+  invalidate();
+  rows.lastElementChild.querySelector('input[type=number]').focus();
+});
+document.querySelector('#back').onclick=()=>window.scrollTo(0,0);
+document.querySelector('#clear').onclick=()=>{if(confirm('¿Borrar todas las medidas y piezas?')) {clearAll();window.scrollTo(0,0);}};
+printButton.addEventListener('click', () => window.print());
+clearAll();
+</script>
+</body>
+</html>

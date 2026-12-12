@@ -1,0 +1,62 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#164836"><meta name="apple-mobile-web-app-capable" content="yes"><title>Mis compras</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f8f2;color:#173c30;font:1rem -apple-system,BlinkMacSystemFont,"Inter",sans-serif}header{background:#164836;color:#fff;padding:1.6rem max(6vw,calc((100vw - 600px)/2));display:flex;align-items:center;gap:12px;font-weight:650}svg{width:34px;height:34px}main{max-width:640px;margin:auto;padding:2.5rem 20px}h1{font:500 clamp(2.6rem,9vw,4rem) Georgia,serif;letter-spacing:-.05em;margin:0 0 1.6rem}h2{font:500 2rem Georgia,serif;overflow-wrap:anywhere;margin:0 0 1rem}form{display:flex;gap:8px}input,button{font:inherit;min-height:46px;border-radius:12px}input{width:100%;min-width:0;border:1px solid #aebdb1;padding:0 12px;background:white}button{border:0;background:#19563f;color:white;padding:0 15px;cursor:pointer}nav{display:flex;overflow:auto;gap:6px;margin:1.2rem 0}nav button{background:#e5ebe2;color:#254d39;flex:none;max-width:80%;overflow:hidden;text-overflow:ellipsis}nav button[aria-pressed=true]{background:#cfdf94}article{border:1px solid #c9d2c7;border-radius:20px;padding:1.35rem;background:#fff}label{display:block;font-weight:650;margin-bottom:.6rem}ul{padding:0;list-style:none}li{display:flex;align-items:center;border-bottom:1px solid #e1e6df;gap:8px}li label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;overflow-wrap:anywhere;min-height:50px;margin:0;font-weight:400}li input{flex:none;width:22px;min-height:22px;accent-color:#19563f}li input:checked+span{text-decoration:line-through;color:#68756b}li button{background:transparent;color:#68756b;font-size:1.4rem}small{color:#55705e}button:focus-visible,input:focus-visible{outline:3px solid #9a7200;outline-offset:2px}
+article{padding:0;border:0;background:transparent}nav:empty{margin:1.6rem 0}li button,#remove{background:transparent;color:#944335;font-size:1rem}#remove{padding:0;text-align:left;overflow-wrap:anywhere}button[hidden]{display:none}nav:not(:empty){padding:5px;margin-inline:-5px}
+nav button[aria-pressed=true]{background:#006044;color:white;font-weight:750;box-shadow:inset 0 -3px #003d2a}
+@media(hover:hover){nav button:hover{background:#087450;color:white}}
+nav button:active,nav button:focus-visible{background:#004631;color:white}
+article>label{font-size:1.45rem;font-weight:750;letter-spacing:-.025em}
+#item{border:2px solid #63917c;background:#fff;min-height:50px}
+#rows{display:grid;gap:9px;margin:1.15rem 0 .4rem}
+#rows li{background:white;border:1px solid #c5d5ca;border-inline-start:5px solid #16835d;border-radius:12px;padding:4px 5px 4px 12px}
+#rows li label{font-size:1.18rem;line-height:1.35;font-weight:650;color:#123629}
+#rows li input{width:24px;height:24px}
+#rows li:has(input:checked){background:#edf1ed;border-inline-start-color:#a6b6ac}
+#rows li input:checked+span{color:#536459;font-weight:500}#edit{display:block;background:#e5ebe2;color:#19563f;margin:.8rem 0}#edit[hidden]{display:none}#rows li button{padding:0 8px}#rows .rename{color:#19563f;background:#e5ebe2}@media(max-width:380px){#rows li{flex-wrap:wrap;justify-content:flex-end;row-gap:0}#rows li label{flex-basis:100%}}</style><header><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#d6e99f" stroke-width="2.2" stroke-linejoin="round"><path d="M3 13h26l-4 14H7zM9 13l6-9m8 9-6-9M12 17l1 6m7-6-1 6"/></svg>Mis compras</header><main><label for="shop">Tienda</label><form id="shops"><input id="shop" placeholder="Nombre de la tienda" required maxlength="100"><button>Guardar</button></form><nav aria-label="Tiendas" id="tabs"></nav><article id="card"><label for="item">Producto</label><form id="items"><input id="item" aria-label="Producto" placeholder="¿Qué vas a comprar?" required maxlength="250"><button>Añadir</button></form><ul id="rows"></ul><button id="edit" hidden>Editar tienda</button><button id="remove" hidden></button></article><p id="notice" role="status"></p></main>
+<script>
+const el=id=>document.getElementById(id);
+const key='mis-compras-v1';
+let state={shops:[],active:null};
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(saved.shops))state=saved}catch{}
+const active=()=>state.shops.find(s=>s.id===state.active);
+function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{el('notice').textContent='Los cambios durarán hasta que cierres esta página.'}render()}
+function render(){
+ el('tabs').replaceChildren();for(const s of state.shops){const b=document.createElement('button');b.textContent=s.name;b.setAttribute('aria-pressed',s.id===state.active);b.onclick=()=>{el('shop').value='';state.active=s.id;el('item').value='';save()};el('tabs').append(b)}
+ const s=active();el('rows').replaceChildren();el('edit').hidden=el('remove').hidden=!s;if(!s)return;el('remove').textContent='Borrar tienda · '+s.name;
+ for(const p of s.items){const row=document.createElement('li'),label=document.createElement('label'),check=document.createElement('input'),name=document.createElement('span'),del=document.createElement('button');check.type='checkbox';check.checked=p.done;check.onchange=()=>{p.done=check.checked;save()};name.textContent=p.name;del.textContent='Borrar';del.setAttribute('aria-label','Quitar '+p.name);del.onclick=()=>{s.items=s.items.filter(i=>i.id!==p.id);save()};label.append(check,name);const rename=document.createElement('button');
+ rename.textContent='Editar';rename.className='rename';
+ rename.setAttribute('aria-label','Editar '+p.name);
+ rename.onclick=()=>{
+  let value=p.name;
+  while(true){
+   value=prompt('Nuevo nombre del producto',value);
+   if(value===null)return;
+   const updated=value.trim();
+   if(updated && updated.length<=250){p.name=updated;save();return}
+   alert('Escribe un nombre de entre 1 y 250 caracteres.');
+  }
+ };
+ row.append(label,rename,del);el('rows').append(row)}
+
+}
+function selectShop(){const name=el('shop').value.trim().replace(/\s+/g,' ');if(!name)return active();let s=state.shops.find(s=>s.name.toLocaleLowerCase()===name.toLocaleLowerCase());if(!s){s={id:crypto.randomUUID(),name,items:[]};state.shops.push(s)}state.active=s.id;el('shop').value='';return s} 
+el('shops').onsubmit=e=>{e.preventDefault();if(selectShop()){save();el('item').focus()}};
+el('items').onsubmit=e=>{e.preventDefault();const name=el('item').value.trim();if(!name)return;const shop=selectShop();if(!shop){el('shop').focus();el('shop').reportValidity();return}shop.items.push({id:crypto.randomUUID(),name,done:false});el('item').value='';save();el('item').focus()};
+el('edit').onclick=()=>{
+ const shop=active();if(!shop)return;
+ let value=shop.name;
+ while(true){
+  value=prompt('Nuevo nombre de la tienda',value);
+  if(value===null)return;
+  const name=value.trim().replace(/\s+/g,' ');
+  if(!name||name.length>100){alert('Escribe un nombre de entre 1 y 100 caracteres.');continue}
+  if(state.shops.some(s=>s!==shop&&s.name.toLocaleLowerCase()===name.toLocaleLowerCase())){alert('Ya existe una tienda con ese nombre. Elige otro.');continue}
+  shop.name=name;save();return;
+ }
+};
+el('remove').onclick=()=>{const shop=active();if(!shop)return;if(shop.items.length&&!confirm('¿Borrar '+shop.name+' y sus productos?'))return;state.shops=state.shops.filter(s=>s.id!==shop.id);state.active=state.shops[0]?.id??null;el('item').value='';save();el('shop').focus()};
+render();
+</script></html>
+
+
+

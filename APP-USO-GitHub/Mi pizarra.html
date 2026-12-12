@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f7fb">
+<style>
+:root{color-scheme:light;--text:#20253a;--muted:#505973;--edge:#dadee9;--surface:#fff;--background:#f6f7fb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--background);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:clamp(16px,5vw,46px) clamp(12px,4vw,36px) 40px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(35px,6vw,57px);letter-spacing:-.055em;line-height:1.04}header p{margin:8px 0 22px;color:var(--muted)}header p:first-letter{text-transform:uppercase}h2{font-size:22px;letter-spacing:-.03em}.today>h2{margin-bottom:10px}
+.card{min-width:0;background:var(--surface);border:1px solid var(--edge);border-radius:16px;box-shadow:0 6px 20px #20253a09}
+.goals{padding:16px;margin-bottom:20px;--accent:#344775;--btn-text:#fff}
+.blocks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.block h3{display:flex;align-items:center;gap:8px;padding:13px 15px;border-radius:15px 15px 0 0;background:var(--header);color:var(--header-text);font-size:19px}
+.block .content{padding:12px}.morning{--header:#ffcf54;--header-text:#352403;--accent:#f6c440;--btn-text:#352403}.afternoon{--header:#2ad3b1;--header-text:#123529;--accent:#2ad3b1;--btn-text:#123529}.night{--header:#584cc5;--header-text:white;--accent:#584cc5;--btn-text:#fff}
+ul{list-style:none;padding:0;margin:0}li{border-bottom:1px solid #e8ebf3;padding:6px 0}li.empty{border:0;color:var(--muted);font-size:14px}
+.row{display:flex;align-items:center;gap:8px;min-height:44px}.task-text{flex:1;overflow-wrap:anywhere}.done .task-text{text-decoration:line-through;color:var(--muted)}
+.entry{display:flex;gap:7px;margin-top:10px}.entry input{flex:1;min-width:0}.entry button{flex:none}
+button,input,select{min-height:44px;font:inherit;color:inherit;border:1px solid #aeb8cc;border-radius:8px;background:#fff;padding:6px 9px}button{cursor:pointer;font-weight:650}.entry button,.save{background:var(--accent);color:var(--btn-text);border-color:transparent}.edit{font-size:14px}.controls{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0}.controls input{width:100%}.controls select{max-width:100%}
+input[type=checkbox]{min-height:0;width:19px;height:19px;accent-color:#5146b9;margin:0}.check{flex:none;display:grid;place-items:center;min-width:40px;min-height:44px;cursor:pointer}
+:focus-visible{outline:2px solid #4d47b3;outline-offset:3px}
+#message{position:sticky;bottom:8px;margin-top:12px;border-radius:8px;padding:10px;background:#7d2133;color:#fff}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:760px){.blocks{grid-template-columns:minmax(0,1fr)}}
+</style>
+<title>Mi pizarra</title>
+</head>
+<body>
+<main>
+<header><h1>Mi pizarra</h1><p id="date"></p></header>
+<section class="goals card" aria-labelledby="goals-title">
+<h2 id="goals-title">Tareas</h2>
+<ul id="goals"></ul>
+<form id="goal-form" class="entry">
+<label class="sr-only" for="goal">Nueva tarea</label>
+<input id="goal" name="text" placeholder="Escribe una tarea" maxlength="160" required>
+<button>Añadir</button>
+</form>
+</section>
+<section class="today" aria-labelledby="today-title">
+<h2 id="today-title">Hoy</h2>
+<div id="blocks" class="blocks"></div>
+</section>
+<p id="message" role="status" hidden></p>
+</main>
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const periods = {
+  morning: { label: 'Mañana', icon: '☀️' },
+  afternoon: { label: 'Tarde', icon: '🌤️' },
+  night: { label: 'Noche', icon: '🌙' }
+};
+const storageKey = 'mi-pizarra-v1';
+const empty = () => ({ goals: [], tasks: [] });
+let state = empty();
+let serialized = null;
+let ready = true;
+let displayedDay;
+
+function localDay(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(value => String(value).padStart(2, '0')).join('-');
+}
+
+function activeTasks(tasks, day) {
+  return tasks.filter(task => task.doneDay === null || task.doneDay === day);
+}
+
+function valid(data) {
+  const validText = item => item && typeof item.id === 'string' &&
+    typeof item.text === 'string' && item.text.trim().length > 0 && item.text.length <= 160;
+  return Array.isArray(data?.goals) && data.goals.every(validText) &&
+    Array.isArray(data.tasks) && data.tasks.every(item => validText(item) &&
+      Object.hasOwn(periods, item.period) &&
+      (item.doneDay === null || typeof item.doneDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.doneDay)));
+}
+
+function message(text) {
+  $('message').textContent = text;
+  $('message').hidden = !text;
+}
+
+try {
+  serialized = localStorage.getItem(storageKey);
+  if (serialized !== null) {
+    const data = JSON.parse(serialized);
+    if (!valid(data)) throw new Error('Invalid data');
+    state = data;
+  }
+} catch {
+  ready = false;
+  message('No se pudo leer la pizarra guardada en este navegador.');
+}
+
+function change(update) {
+  try {
+    if (!ready || localStorage.getItem(storageKey) !== serialized) {
+      message('No se pudo guardar. Vuelve a abrir la pizarra antes de intentarlo otra vez.');
+      return false;
+    }
+    const next = update({ ...state, tasks: activeTasks(state.tasks, localDay()) });
+    const output = JSON.stringify(next);
+    localStorage.setItem(storageKey, output);
+    serialized = output;
+    state = next;
+    message('');
+    return true;
+  } catch {
+    message('No se pudieron guardar los cambios en este navegador.');
+    return false;
+  }
+}
+
+function add(tag, text, parent, className = '') {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function button(text, parent, onClick) {
+  const node = add('button', text, parent);
+  node.type = 'button';
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function editRow(row, item, collection, trigger) {
+  trigger.hidden = true;
+  const editor = add('form', '', row, 'controls');
+  const input = add('input', '', editor);
+  input.value = item.text;
+  input.required = true;
+  input.maxLength = 160;
+  input.setAttribute('aria-label', 'Editar tarea');
+  const select = add('select', '', editor);
+  select.setAttribute('aria-label', 'Momento del día');
+  add('option', 'Tareas (sin horario)', select).value = 'goals';
+  for (const [key, period] of Object.entries(periods)) {
+    add('option', period.label, select).value = key;
+  }
+  select.value = collection === 'goals' ? 'goals' : item.period;
+  add('button', 'Guardar', editor, 'save');
+  button('Cancelar', editor, () => {
+    editor.remove();
+    trigger.hidden = false;
+    trigger.focus();
+  });
+  button('Eliminar', editor, () => {
+    if (change(current => ({ ...current, [collection]: current[collection].filter(entry => entry.id !== item.id) }))) render();
+  });
+  editor.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) {
+      input.focus();
+      return;
+    }
+    const destination = select.value === 'goals' ? 'goals' : 'tasks';
+    if (change(current => {
+      if (destination === collection) {
+        const patch = collection === 'tasks' ? { text, period: select.value } : { text };
+        return { ...current, [collection]: current[collection].map(entry =>
+          entry.id === item.id ? { ...entry, ...patch } : entry) };
+      }
+      const moved = { id: item.id, text };
+      if (destination === 'tasks') Object.assign(moved, { period: select.value, doneDay: null });
+      return { ...current,
+        [collection]: current[collection].filter(entry => entry.id !== item.id),
+        [destination]: [...current[destination], moved] };
+    })) render();
+  });
+  input.focus();
+}
+
+function drawRow(item, list, collection) {
+  const row = add('li', '', list, item.doneDay ? 'done' : '');
+  const line = add('div', '', row, 'row');
+  if (collection === 'tasks') {
+    const label = add('label', '', line, 'check');
+    const toggle = add('input', '', label);
+    toggle.type = 'checkbox';
+    toggle.checked = item.doneDay !== null;
+    toggle.setAttribute('aria-label', 'Marcar como hecha: ' + item.text);
+    toggle.addEventListener('change', () => {
+      const doneDay = toggle.checked ? localDay() : null;
+      if (change(current => ({
+        ...current, tasks: current.tasks.map(task => task.id === item.id ? { ...task, doneDay } : task)
+      }))) render();
+      else toggle.checked = item.doneDay !== null;
+    });
+  }
+  add('span', item.text, line, 'task-text');
+  const edit = button('Editar', line, () => editRow(row, item, collection, edit));
+  edit.className = 'edit';
+  edit.setAttribute('aria-label', 'Editar: ' + item.text);
+}
+
+const lists = {};
+for (const [key, period] of Object.entries(periods)) {
+  const section = add('section', '', $('blocks'), 'card block ' + key);
+  const title = add('h3', '', section);
+  add('span', period.icon, title).setAttribute('aria-hidden', 'true');
+  add('span', period.label, title);
+  const body = add('div', '', section, 'content');
+  lists[key] = add('ul', '', body);
+  const form = add('form', '', body, 'entry');
+  const input = add('input', '', form);
+  input.required = true;
+  input.maxLength = 160;
+  input.placeholder = 'Escribe una tarea';
+  input.setAttribute('aria-label', 'Nueva tarea para ' + period.label);
+  add('button', 'Añadir', form);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const task = { id: crypto.randomUUID(), text, period: key, doneDay: null };
+    if (change(current => ({ ...current, tasks: [...current.tasks, task] }))) {
+      form.reset();
+      render();
+    }
+  });
+}
+
+$('goal-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = $('goal').value.trim();
+  if (!text) return;
+  const goal = { id: crypto.randomUUID(), text };
+  if (change(current => ({ ...current, goals: [...current.goals, goal] }))) {
+    event.target.reset();
+    render();
+  }
+});
+
+function render() {
+  const now = new Date();
+  displayedDay = localDay(now);
+  $('date').textContent = new Intl.DateTimeFormat('es-ES', {
+    weekday: 'long', month: 'long', day: 'numeric'
+  }).format(now);
+  $('goals').replaceChildren();
+  if (!state.goals.length) add('li', 'Aún no hay tareas.', $('goals'), 'empty');
+  for (const goal of state.goals) drawRow(goal, $('goals'), 'goals');
+  const tasks = activeTasks(state.tasks, displayedDay);
+  for (const [key, list] of Object.entries(lists)) {
+    list.replaceChildren();
+    const visible = tasks.filter(task => task.period === key);
+    if (!visible.length) add('li', 'Sin tareas.', list, 'empty');
+    for (const task of visible) drawRow(task, list, 'tasks');
+  }
+}
+
+function refreshDay() {
+  if (displayedDay !== localDay()) render();
+}
+window.addEventListener('focus', refreshDay);
+window.addEventListener('pageshow', refreshDay);
+document.addEventListener('visibilitychange', refreshDay);
+setInterval(refreshDay, 15000);
+render();
+</script>
+</body>
+</html>
