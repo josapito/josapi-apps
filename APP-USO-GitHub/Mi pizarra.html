@@ -24,6 +24,7 @@ input[type=checkbox]{min-height:0;width:19px;height:19px;accent-color:#5146b9;ma
 #message{position:sticky;bottom:8px;margin-top:12px;border-radius:8px;padding:10px;background:#7d2133;color:#fff}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:760px){.blocks{grid-template-columns:minmax(0,1fr)}}
+.row{flex-wrap:wrap}.task-text{flex:1 1 98px;min-width:0}.actions{display:flex;gap:6px;margin-left:auto}.remove{font-size:14px;color:#992c37;border-color:#e7bfc4;background:#fff6f6}.remove:hover{background:#ffe5e8}
 </style>
 <title>Mi pizarra</title>
 </head>
@@ -131,7 +132,7 @@ function button(text, parent, onClick) {
 }
 
 function editRow(row, item, collection, trigger) {
-  trigger.hidden = true;
+  trigger.parentElement.hidden = true;
   const editor = add('form', '', row, 'controls');
   const input = add('input', '', editor);
   input.value = item.text;
@@ -148,12 +149,10 @@ function editRow(row, item, collection, trigger) {
   add('button', 'Guardar', editor, 'save');
   button('Cancelar', editor, () => {
     editor.remove();
-    trigger.hidden = false;
+    trigger.parentElement.hidden = false;
     trigger.focus();
   });
-  button('Eliminar', editor, () => {
-    if (change(current => ({ ...current, [collection]: current[collection].filter(entry => entry.id !== item.id) }))) render();
-  });
+  button('Eliminar', editor, () => removeItem(item, collection));
   editor.addEventListener('submit', event => {
     event.preventDefault();
     const text = input.value.trim();
@@ -178,6 +177,10 @@ function editRow(row, item, collection, trigger) {
   input.focus();
 }
 
+function removeItem(item, collection) {
+  if (change(current => ({ ...current, [collection]: current[collection].filter(entry => entry.id !== item.id) }))) render();
+}
+
 function drawRow(item, list, collection) {
   const row = add('li', '', list, item.doneDay ? 'done' : '');
   const line = add('div', '', row, 'row');
@@ -196,9 +199,13 @@ function drawRow(item, list, collection) {
     });
   }
   add('span', item.text, line, 'task-text');
-  const edit = button('Editar', line, () => editRow(row, item, collection, edit));
+  const actions = add('div', '', line, 'actions');
+  const edit = button('Editar', actions, () => editRow(row, item, collection, edit));
   edit.className = 'edit';
   edit.setAttribute('aria-label', 'Editar: ' + item.text);
+  const remove = button('Borrar', actions, () => removeItem(item, collection));
+  remove.className = 'remove';
+  remove.setAttribute('aria-label', 'Borrar: ' + item.text);
 }
 
 const lists = {};
